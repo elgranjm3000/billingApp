@@ -1,24 +1,68 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+/**
+ * app/_layout.tsx
+ * 
+ * VERSIÓN CORREGIDA - Maneja AuthContext correctamente
+ */
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Slot, Stack } from 'expo-router';
+import React, { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../lib/context/AuthContext';
+import DatabaseService from '../lib/database/DataService';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+function RootLayoutNav() {
+  const auth = useAuth();
+  const { isLoading, state } = auth;
+
+  // Si está cargando, muestra splash
+  if (isLoading) {
+    return <Slot />;
+  }
+
+  // Si NO hay usuario (no autenticado) → muestra Login/Register
+  if (!state?.user) {
+    return (
+      <Stack
+        screenOptions={{
+          headerShown: false,
+        }}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
+      </Stack>
+    );
+  }
+
+  // Si hay usuario (autenticado) → muestra Tabs
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+      }}>
+      <Stack.Group>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Group>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    const initDB = async () => {
+      try {
+        await DatabaseService.initialize();
+        console.log('✅ Base de datos inicializada');
+      } catch (error) {
+        console.error('Error inicializando BD:', error);
+      }
+    };
+    initDB();
+  }, []);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <RootLayoutNav />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
